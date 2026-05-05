@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Poker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: radial-gradient(ellipse at center, #1e7a3a 0%, #0f4020 100%);
+    min-height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    gap: 20px;
+  }
+
+  h1 {
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    color: #ffd700;
+  }
+
+  /* Payout table */
+  .payout-table {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.82rem;
+    width: 100%;
+    max-width: 500px;
+  }
+  .payout-table table { width: 100%; border-collapse: collapse; }
+  .payout-table td { padding: 3px 8px; }
+  .payout-table td:last-child { text-align: right; color: #ffd700; font-weight: bold; }
+  .payout-table tr.highlight td { color: #ffd700; font-size: 0.95rem; }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    gap: 32px;
+    font-size: 1.1rem;
+    background: rgba(0,0,0,0.3);
+    padding: 10px 28px;
+    border-radius: 30px;
+  }
+  .status-bar span { font-weight: bold; color: #ffd700; }
+
+  /* Cards area */
+  .cards-area {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    min-height: 170px;
+    align-items: flex-end;
+  }
+
+  .card-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card {
+    width: 88px;
+    height: 130px;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative;
+    color: #222;
+  }
+  .card.red { color: #cc0000; }
+  .card.held {
+    transform: translateY(-18px);
+    box-shadow: 0 0 20px 4px #ffd700, 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .card.face-down {
+    background: repeating-linear-gradient(
+      45deg, #1a4d8f, #1a4d8f 6px, #1e5aa8 6px, #1e5aa8 12px
+    );
+    cursor: default;
+  }
+  .card.face-down::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 6px;
+  }
+
+  .card .top { font-size: 1rem; font-weight: 800; line-height: 1; }
+  .card .top .suit-small { font-size: 0.75rem; }
+  .card .center { font-size: 2rem; text-align: center; line-height: 1; }
+  .card .bottom { font-size: 1rem; font-weight: 800; line-height: 1; text-align: right; transform: rotate(180deg); }
+
+  .held-badge {
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: #ffd700;
+    letter-spacing: 1px;
+    height: 1.2em;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .bet-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,0,0,0.3);
+    padding: 8px 16px;
+    border-radius: 30px;
+  }
+  .bet-control label { font-size: 0.9rem; }
+  .bet-control input {
+    width: 64px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #ffd700;
+    background: rgba(0,0,0,0.5);
+    color: #fff;
+    font-size: 1rem;
+    text-align: center;
+  }
+  .bet-control input:focus { outline: none; border-color: #fff; }
+
+  button {
+    padding: 10px 28px;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 30px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  #btn-deal { background: #ffd700; color: #222; }
+  #btn-draw { background: #4caf50; color: #fff; }
+  #btn-reset { background: #e74c3c; color: #fff; font-size: 0.85rem; padding: 8px 18px; }
+
+  /* Result */
+  .result {
+    min-height: 2.4rem;
+    font-size: 1.4rem;
+    font-weight: bold;
+    text-align: center;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    transition: color 0.3s;
+  }
+  .result.win  { color: #ffd700; }
+  .result.lose { color: #ff8080; }
+  .result.info { color: #aaffcc; }
+
+  /* Message */
+  .message {
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.6);
+    min-height: 1.2em;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>🃏 Video Poker</h1>
+
+<div class="payout-table">
+  <table id="payout-table"></table>
+</div>
+
+<div class="status-bar">
+  Chips: <span id="chips">100</span>
+  &nbsp;|&nbsp;
+  Bet: <span id="current-bet">—</span>
+</div>
+
+<div class="cards-area" id="cards-area"></div>
+
+<div class="result" id="result"></div>
+
+<div class="controls">
+  <div class="bet-control">
+    <label for="bet-input">BET</label>
+    <input type="number" id="bet-input" value="5" min="1" max="20">
+  </div>
+  <button id="btn-deal">DEAL</button>
+  <button id="btn-draw" disabled>DRAW</button>
+  <button id="btn-reset">リセット</button>
+</div>
+
+<div class="message" id="message">カードを配るにはDEALを押してください</div>
+
+<script>
+const SUITS    = ['♠', '♥', '♦', '♣'];
+const RANKS    = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const RANK_VAL = Object.fromEntries(RANKS.map((r, i) => [r, i + 2]));
+const RED_SUITS = new Set(['♥', '♦']);
+
+const PAYOUTS = [
+  { name: 'Royal Flush',     mult: 800 },
+  { name: 'Straight Flush',  mult: 50  },
+  { name: 'Four of a Kind',  mult: 25  },
+  { name: 'Full House',      mult: 9   },
+  { name: 'Flush',           mult: 6   },
+  { name: 'Straight',        mult: 4   },
+  { name: 'Three of a Kind', mult: 3   },
+  { name: 'Two Pair',        mult: 2   },
+  { name: 'Jacks or Better', mult: 1   },
+];
+
+// --- Deck ---
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS)
+    for (const rank of RANKS)
+      deck.push({ suit, rank, val: RANK_VAL[rank] });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+// --- Evaluate ---
+function evaluate(cards) {
+  const vals  = cards.map(c => c.val).sort((a, b) => a - b);
+  const suits = cards.map(c => c.suit);
+  const isFlush    = suits.every(s => s === suits[0]);
+  const isStr      = new Set(vals).size === 5 && vals[4] - vals[0] === 4;
+  const isWheel    = vals.join() === '2,3,4,5,14';
+  const cnt = {};
+  for (const v of vals) cnt[v] = (cnt[v] || 0) + 1;
+  const freq = Object.values(cnt).sort((a, b) => b - a);
+
+  if (isFlush && isStr && vals[0] === 10)  return 'Royal Flush';
+  if (isFlush && (isStr || isWheel))        return 'Straight Flush';
+  if (freq[0] === 4)                        return 'Four of a Kind';
+  if (freq[0] === 3 && freq[1] === 2)       return 'Full House';
+  if (isFlush)                              return 'Flush';
+  if (isStr || isWheel)                     return 'Straight';
+  if (freq[0] === 3)                        return 'Three of a Kind';
+  if (freq[0] === 2 && freq[1] === 2)       return 'Two Pair';
+  if (freq[0] === 2) {
+    const pv = +Object.entries(cnt).find(([, v]) => v === 2)[0];
+    if (pv >= 11) return 'Jacks or Better';
+  }
+  return null;
+}
+
+// --- State ---
+let state = 'betting'; // 'betting' | 'dealt' | 'done'
+let chips = 100;
+let bet   = 0;
+let deck  = [];
+let hand  = [];
+let held  = [];
+
+// --- DOM helpers ---
+const $chips   = document.getElementById('chips');
+const $curBet  = document.getElementById('current-bet');
+const $area    = document.getElementById('cards-area');
+const $result  = document.getElementById('result');
+const $msg     = document.getElementById('message');
+const $betIn   = document.getElementById('bet-input');
+const $deal    = document.getElementById('btn-deal');
+const $draw    = document.getElementById('btn-draw');
+
+function renderCard(card, index, faceDown = false) {
+  const wrap = document.createElement('div');
+  wrap.className = 'card-wrap';
+
+  const badge = document.createElement('div');
+  badge.className = 'held-badge';
+  badge.textContent = held[index] ? 'HOLD' : '';
+
+  const el = document.createElement('div');
+  el.className = 'card' + (faceDown ? ' face-down' : (RED_SUITS.has(card.suit) ? ' red' : ''));
+  if (held[index]) el.classList.add('held');
+
+  if (!faceDown) {
+    el.innerHTML = `
+      <div class="top">${card.rank}<br><span class="suit-small">${card.suit}</span></div>
+      <div class="center">${card.suit}</div>
+      <div class="bottom">${card.rank}<br><span class="suit-small">${card.suit}</span></div>
+    `;
+    if (state === 'dealt') {
+      el.addEventListener('click', () => toggleHold(index));
+      el.style.cursor = 'pointer';
+    }
+  }
+
+  wrap.appendChild(badge);
+  wrap.appendChild(el);
+  return wrap;
+}
+
+function renderHand(faceDownIndices = []) {
+  $area.innerHTML = '';
+  hand.forEach((card, i) => {
+    $area.appendChild(renderCard(card, i, faceDownIndices.includes(i)));
+  });
+}
+
+function renderEmpty() {
+  $area.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const wrap = document.createElement('div');
+    wrap.className = 'card-wrap';
+    const badge = document.createElement('div');
+    badge.className = 'held-badge';
+    const el = document.createElement('div');
+    el.className = 'card face-down';
+    wrap.appendChild(badge);
+    wrap.appendChild(el);
+    $area.appendChild(wrap);
+  }
+}
+
+function toggleHold(i) {
+  if (state !== 'dealt') return;
+  held[i] = !held[i];
+  renderHand();
+}
+
+function setResult(text, type) {
+  $result.textContent = text;
+  $result.className = 'result ' + (type || '');
+}
+
+function setMsg(text) { $msg.textContent = text; }
+
+function updateStatus() {
+  $chips.textContent  = chips;
+  $curBet.textContent = bet > 0 ? bet : '—';
+}
+
+// --- Game actions ---
+function deal() {
+  const raw = parseInt($betIn.value, 10);
+  if (!Number.isInteger(raw) || raw < 1 || raw > Math.min(chips, 20)) {
+    setMsg(`ベットは 1〜${Math.min(chips, 20)} の範囲で入力してください`);
+    return;
+  }
+
+  bet    = raw;
+  chips -= bet;
+  deck   = createDeck();
+  hand   = deck.splice(0, 5);
+  held   = Array(5).fill(false);
+  state  = 'dealt';
+
+  updateStatus();
+  renderHand();
+  setResult('');
+  setMsg('残したいカードをクリックして DRAW を押してください');
+  $deal.disabled = true;
+  $draw.disabled = false;
+  $betIn.disabled = true;
+}
+
+function draw() {
+  for (let i = 0; i < 5; i++)
+    if (!held[i]) hand[i] = deck.shift();
+
+  state = 'done';
+  $draw.disabled = true;
+
+  const handName = evaluate(hand);
+  const mult     = handName ? PAYOUTS.find(p => p.name === handName)?.mult : 0;
+  const win      = mult ? bet * mult : 0;
+  chips += win;
+
+  updateStatus();
+  renderHand();
+
+  if (win > 0) {
+    setResult(`★ ${handName}  +${win} chips`, 'win');
+    highlightPayout(handName);
+  } else {
+    setResult('No Win', 'lose');
+  }
+
+  if (chips <= 0) {
+    setMsg('チップがなくなりました。リセットしてください。');
+  } else {
+    setMsg('もう一度プレイするには DEAL を押してください');
+    $deal.disabled = false;
+    $betIn.disabled = false;
+    $betIn.max = Math.min(chips, 20);
+  }
+}
+
+function reset() {
+  chips  = 100;
+  bet    = 0;
+  state  = 'betting';
+  hand   = [];
+  held   = [];
+  $deal.disabled  = false;
+  $draw.disabled  = true;
+  $betIn.disabled = false;
+  $betIn.value    = '5';
+  $betIn.max      = 20;
+  updateStatus();
+  renderEmpty();
+  setResult('');
+  setMsg('カードを配るにはDEALを押してください');
+  clearPayoutHighlight();
+}
+
+// --- Payout table ---
+function buildPayoutTable() {
+  const tbl = document.getElementById('payout-table');
+  tbl.innerHTML = PAYOUTS.map(p => `
+    <tr data-hand="${p.name}">
+      <td>${p.name}</td>
+      <td>${p.mult}x</td>
+    </tr>
+  `).join('');
+}
+
+function highlightPayout(name) {
+  clearPayoutHighlight();
+  const row = document.querySelector(`#payout-table tr[data-hand="${name}"]`);
+  if (row) row.classList.add('highlight');
+}
+
+function clearPayoutHighlight() {
+  document.querySelectorAll('#payout-table tr.highlight')
+    .forEach(r => r.classList.remove('highlight'));
+}
+
+// --- Init ---
+document.getElementById('btn-deal').addEventListener('click', deal);
+document.getElementById('btn-draw').addEventListener('click', draw);
+document.getElementById('btn-reset').addEventListener('click', reset);
+
+buildPayoutTable();
+renderEmpty();
+updateStatus();
+</script>
+</body>
+</html>
